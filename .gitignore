@@ -1,0 +1,32 @@
+# Proprietary firmware, ROMs, binaries, registry backups, and Windows drivers
+# NEVER commit any of these artifacts.
+*.rom
+*.bin
+*.exe
+*.reg
+*.sys
+*.efi
+*.dll
+*.zip
+*.tar.gz
+
+# Generated VIX JSON manifests & local working/vendor directories
+*.rom.json
+*.bin.json
+vendor/
+backups/
+work/
+UNLOAD-VIX-OVERRIDE.bat
+
+# Python bytecode & test caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+
+# OS / editor artifacts
+.DS_Store
+Thumbs.db
+*.tmp
+*.bak

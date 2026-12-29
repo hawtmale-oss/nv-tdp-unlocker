@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Compile-check all Python modules
+        shell: pwsh
+        run: |
+          $pyFiles = Get-ChildItem -Recurse -Filter *.py | ForEach-Object { $_.FullName }
+          python -m py_compile $pyFiles
+
+      - name: Run unittest suite
+        shell: pwsh
+        run: python -m unittest discover -s tests -v
+
+      - name: Verify suite self-test
+        shell: pwsh
+        run: python nv_unlock_suite.py --self-test
+
+      - name: PowerShell 5.1 AST parse and installer self-test
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tokens = $null
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile(
+            (Resolve-Path '.\install.ps1').Path,
+            [ref]$tokens,
+            [ref]$errors
+          ) | Out-Null
+          if ($errors.Count -gt 0) {
+            $errors | ForEach-Object { Write-Error $_.Message }
+            exit 1
+          }
+          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -SelfTest -SkipDownload
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Audit repository for binaries and local user paths
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $forbiddenExt = @('.rom', '.bin', '.exe', '.reg', '.sys', '.efi', '.dll', '.zip')
+          $tracked = git ls-files
+          $badFiles = $tracked | Where-Object {
+            $ext = [System.IO.Path]::GetExtension($_).ToLowerInvariant()
+            $forbiddenExt -contains $ext
+          }
+          if ($badFiles) {
+            Write-Error ("Forbidden binary files tracked in git: " + ($badFiles -join ', '))
+            exit 1
+          }
+          $piiHits = git grep -I -n -E 'C:\\Users\\|C:/Users/' -- ':!.github/workflows/ci.yml' 2>$null
+          if ($piiHits) {
+            Write-Error ("Hardcoded local user paths found:`n" + ($piiHits -join "`n"))
+            exit 1
+          }
+          Write-Output "Clean-repo binary and path audit PASSED."
