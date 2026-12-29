@@ -70,3 +70,4 @@ jobs:
             exit 1
           }
           Write-Output "Clean-repo binary and path audit PASSED."
+          exit 0
